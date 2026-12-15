@@ -100,6 +100,112 @@
              { x: 2.5, y: 20.6 }, { x: 2.5, y: 27.0 }, { x: 6.5, y: 29.4 }, { x: 6.5, y: 33.0 }] }
   ];
 
+  // ---------- 無限／每日：一段一段往上接的走道，每段盡頭有一個櫃台 ----------
+  // 難度 d 由 0 升到 1：桌子變大、走道變窄，接著出現水漬、走動的人，最後出現轉角隔牆。
+  function rng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hashStr(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  let todayOverride = null;
+  function todayStr() { return todayOverride || new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10); }
+  function dayShift(date, n) {
+    const a = date.split("-").map(Number);
+    return new Date(Date.UTC(a[0], a[1] - 1, a[2] + n)).toISOString().slice(0, 10);
+  }
+  function streakAfterPlay(dl, date) {
+    const o = Object.assign({}, dl);
+    if (o.last === date) return o;
+    o.streak = (o.last === dayShift(date, -1)) ? (o.streak || 0) + 1 : 1;
+    o.last = date; o.maxStreak = Math.max(o.maxStreak || 0, o.streak);
+    return o;
+  }
+  function streakShown(dl, today) { return (dl.last === today || dl.last === dayShift(today, -1)) ? (dl.streak || 0) : 0; }
+
+  const RW = 8, SEG = 26;
+  function segDiff(k) { return Math.min(1, k / 10); }
+  function makeRunLevel(seed) {
+    const L = {
+      id: "run", name: "無限", hint: "", time: Infinity, world: { w: RW, h: 30 },
+      start: { x: 4, y: 2.2 }, goal: { x: 4, y: 23.4, w: 2.4, h: 1.8 },
+      walls: [R(0, 0, RW, 0.4), R(0, 0, 0.4, 30), R(RW - 0.4, 0, 0.4, 30)],
+      tables: [], puddles: [], movers: [], path: [{ x: 4, y: 2.2 }],
+      run: { seed: seed, built: 0, goals: [] }
+    };
+    return L;
+  }
+  // 第 k 段（k 從 0 起）：y 從 0.4 + k*SEG 起，櫃台在段尾
+  function buildSegment(L, k) {
+    const Rn = rng((L.run.seed ^ Math.imul(k + 1, 0x85EBCA6B)) >>> 0);
+    const d = segDiff(k);
+    const y0 = 0.4 + k * SEG;
+    const goalY = y0 + SEG - 2.6;
+    const pts = [];
+    let cx = L.path[L.path.length - 1].x;
+    // 轉角隔牆（較後面才出現）
+    let corner = null;
+    if (d > 0.55 && Rn() < 0.7) {
+      const left = Rn() < 0.5; // 隔牆靠左 → 走道在右
+      const wy0 = y0 + 9.0;
+      if (left) L.walls.push(R(0.4, wy0, 4.3, 1.5));
+      else L.walls.push(R(3.3, wy0, 4.3, 1.5));
+      corner = { y0: wy0, y1: wy0 + 1.5, pass: left ? 6.1 : 1.9, left: left };
+      pts.push({ x: cx, y: wy0 - 4.2 });
+      pts.push({ x: corner.pass, y: wy0 - 2.4 });
+      pts.push({ x: corner.pass, y: wy0 + 2.8 });
+    }
+    const inCorner = function (ya, yb) { return corner && yb > corner.y0 - 4.6 && ya < corner.y1 + 3.2; };
+    // 桌子：左右交錯；轉角附近不放桌子
+    const nT = d < 0.08 ? 1 : 2 + (d > 0.6 ? 1 : 0);
+    const tw = 1.3 + 0.9 * d;
+    for (let i = 0; i < nT; i++) {
+      const ty = y0 + 5.0 + i * ((goalY - y0 - 9) / Math.max(1, nT - 1)) * 0.9;
+      if (ty > goalY - 3 || inCorner(ty, ty + 1.2)) continue;
+      const leftSide = (i + k) % 2 === 0;
+      const t = leftSide ? R(0.4, ty, tw, 1.2) : R(RW - 0.4 - tw, ty, tw, 1.2);
+      L.tables.push(t);
+      const tx = leftSide ? Math.min(6.6, 0.4 + tw + 0.55 + 1.0) : Math.max(1.4, RW - 0.4 - tw - 0.55 - 1.0);
+      pts.push({ x: cx, y: ty - 1.6 });
+      pts.push({ x: tx, y: ty + 0.6 });
+    }
+    if (d > 0.2 && Rn() < 0.35 + 0.5 * d) {
+      const py = y0 + 12.5 + Rn() * 4;
+      const px = 2.2 + Rn() * 3.6;
+      L.puddles.push(P(px, py, 0.8 + 0.15 * d));
+    }
+    if (d > 0.35 && Rn() < 0.3 + 0.6 * d) {
+      const my = y0 + 9 + Rn() * 8;
+      const leftSide = Rn() < 0.5;
+      const m = leftSide ? M(1.2, my, 0.85, 0.7, 1.15, 3.9, 1.0 + 0.5 * d, Rn() * 3) : M(4.1, my, 0.85, 0.7, 4.1, 6.85, 1.0 + 0.5 * d, Rn() * 3);
+      const clash = L.tables.some(function (t) { return my + 1.2 > t.y && my - 1.2 < t.y + t.h; }) || inCorner(my - 1.5, my + 2.2);
+      if (!clash && my < goalY - 3) L.movers.push(m);
+    }
+    // 路徑點依 y 排序，保證一路往前
+    pts.sort(function (a, b) { return a.y - b.y; });
+    pts.forEach(function (p) { L.path.push(p); });
+    cx = pts.length ? pts[pts.length - 1].x : cx;
+    const gx = Math.max(2.0, Math.min(6.0, cx + (Rn() - 0.5) * 1.2 * d));
+    L.path.push({ x: cx, y: goalY - 2.4 });
+    L.path.push({ x: gx, y: goalY });
+    L.run.goals.push({ x: gx, y: goalY, w: 2.4 - 0.3 * d, h: 1.8, k: k, d: d });
+    L.run.built = k + 1;
+    L.world.h = 0.4 + L.run.built * SEG + 0.4;
+    L.walls[1].h = L.world.h; L.walls[2].h = L.world.h;
+  }
+  function extendRun(L, upToY) {
+    while (0.4 + L.run.built * SEG < upToY + SEG) buildSegment(L, L.run.built);
+  }
+
   const canvas = document.getElementById("c");
   const ctx = canvas.getContext("2d");
   const el = {
@@ -122,7 +228,8 @@
     btnNext: document.getElementById("btnNext"),
     btnMenu: document.getElementById("btnMenu"),
     menu: document.getElementById("menu"),
-    levels: document.getElementById("levels")
+    levels: document.getElementById("levels"),
+    modes: document.getElementById("modes")
   };
 
   let store = loadStore();
@@ -143,6 +250,7 @@
   let movers = [];
   let camY = 0;
   let spillDrop = [];
+  let mode = "level", actRetry = null, actNext = null, runDate = null, served = 0, goalIdx = 0, serveFlash = 0, runSeed = 0;
   let bumpFlash = 0;
   let audioCtx = null;
 
@@ -192,7 +300,8 @@
       x: L.start.x, y: L.start.y, vx: 0, vy: 0, lean: 0,
       slosh: 0, sloshV: 0, fill: 1, spilled: 0, inPuddle: false
     };
-    movers = cloneMovers(L);
+    movers = L.run ? L.movers : cloneMovers(L);
+    if (L.run) movers.forEach(function (m) { m.phase0 = m.phase0 == null ? m.phase : m.phase0; m.phase = m.phase0; });
     spillDrop = [];
     bumpFlash = 0;
     hold = 0;
@@ -279,6 +388,7 @@
 
   function step(dt) {
     if (state !== "play") return;
+    if (level.run) { extendRun(level, waiter.y + 40); level.goal = level.run.goals[goalIdx]; }
     tGame += dt;
     stepMovers(dt);
     const inp = bot ? applyBot(dt) : applyInput();
@@ -322,8 +432,31 @@
       finish(false, "灑出來了");
       return;
     }
+    if (level.run) {
+      extendRun(level, waiter.y + 40);
+      if (movers !== level.movers) movers = level.movers;
+    }
     if (tGame >= level.time) {
       finish(false, "逾時");
+      return;
+    }
+    if (level.run) {
+      const goals = level.run.goals;
+      const g = goals[goalIdx];
+      level.goal = g;
+      if (g && Math.abs(waiter.x - g.x) < g.w * 0.5 - 0.05 && Math.abs(waiter.y - g.y) < g.h * 0.5 - 0.02 &&
+          Math.abs(waiter.vx) < CFG.SERVE_V && Math.abs(waiter.vy) < CFG.WALK * 0.55 && Math.abs(waiter.slosh) < CFG.SERVE_SLOSH) {
+        hold += dt;
+        if (hold >= CFG.SERVE_HOLD) {
+          served += 1; goalIdx += 1; hold = 0; serveFlash = 1.2;
+          recordRunBest();
+          beep(620, 0.1, "sine", 0.05);
+        }
+      } else hold = 0;
+      camY += (waiter.y - camY) * 0.14;
+      bumpFlash = Math.max(0, bumpFlash - dt);
+      serveFlash = Math.max(0, serveFlash - dt);
+      spillDrop = spillDrop.filter(function (d) { d.life -= dt; d.x += d.vx * dt; d.y += d.vy * dt; return d.life > 0; });
       return;
     }
     if (inGoal() && Math.abs(waiter.vx) < CFG.SERVE_V && Math.abs(waiter.vy) < CFG.WALK * 0.55 &&
@@ -351,6 +484,10 @@
     // skilled / neverBrake: follow discrete waypoints (do not cut corners through walls)
     const path = level.path;
     if (bot.wp == null) bot.wp = 0;
+    if (level.run) {
+      // 無限／每日：送出一杯後，路徑點已經在身後，直接跳到下一個在前方的路徑點
+      while (bot.wp < path.length - 1 && path[bot.wp].y < waiter.y - 0.3) bot.wp += 1;
+    }
     while (bot.wp < path.length - 1) {
       const p = path[bot.wp];
       // only advance once actually at/past the waypoint — hypot was turning into walls early
@@ -358,6 +495,26 @@
       else break;
     }
     const tgt = path[Math.min(bot.wp, path.length - 1)];
+    // 無限／每日：走動的人擋在正前方時先停下等它走開
+    if (style === "skilled" && level.run) {
+      for (let i = 0; i < movers.length; i++) {
+        const m = movers[i];
+        // 人會從側面走過來：只要人的縱向範圍碰到自己（含前方 2.2）就看橫向
+        if (m.y + m.h < waiter.y - CFG.RADIUS - 0.1 || m.y > waiter.y + CFG.RADIUS + 2.2) continue;
+        // 人會橫向掃過走道：自己站的位置若在它的巡邏範圍內，就先側移到範圍外等
+        const r = CFG.RADIUS + 0.2;
+        if (waiter.x + r > m.xmin && waiter.x - r < m.xmax) {
+          const leftSafe = m.xmin - r - 0.1, rightSafe = m.xmax + r + 0.1;
+          const canLeft = leftSafe - CFG.RADIUS > 0.45, canRight = rightSafe + CFG.RADIUS < RW - 0.45;
+          let dir;
+          if (canLeft && canRight) dir = Math.abs(waiter.x - leftSafe) <= Math.abs(rightSafe - waiter.x) ? -1 : 1;
+          else dir = canRight ? 1 : -1;
+          const spot = dir < 0 ? leftSafe : rightSafe;
+          if (Math.abs(waiter.x - spot) < 0.12) return { ax: 0, fast: false };
+          return { ax: dir, fast: false };
+        }
+      }
+    }
     // movers: finish walking past before a lane change so we do not turn into them
     if (style === "skilled") {
       for (let i = 0; i < movers.length; i++) {
@@ -383,7 +540,47 @@
     return { ax: ax, fast: true };
   }
 
+  function runBest() {
+    if (mode === "endless") return (store.endless || {}).best || 0;
+    const dl = store.daily || {};
+    return dl.date === runDate ? dl.best : 0;
+  }
+  function recordRunBest() {
+    if (mode === "endless") {
+      store.endless = store.endless || { best: 0, runs: 0 };
+      if (served > store.endless.best) { store.endless.best = served; saveStore(); }
+    } else if (mode === "daily") {
+      store.daily = store.daily || { date: "", best: 0, last: "", streak: 0, maxStreak: 0, runs: 0 };
+      const dd = store.daily;
+      if (dd.date !== runDate) { dd.date = runDate; dd.best = 0; }
+      if (served > dd.best) { dd.best = served; saveStore(); }
+    }
+  }
+  function finishRun(reason) {
+    state = "result";
+    const score = served;
+    const o = { mode: mode, ok: false, score: score, reason: reason, fill: waiter.fill, newBest: false };
+    if (mode === "endless") {
+      store.endless = store.endless || { best: 0, runs: 0 };
+      store.endless.runs = (store.endless.runs || 0) + 1;
+      if (score > store.endless.best) { store.endless.best = score; o.newBest = true; }
+    } else {
+      store.daily = store.daily || { date: "", best: 0, last: "", streak: 0, maxStreak: 0, runs: 0 };
+      const dd = store.daily;
+      if (dd.date !== runDate) { dd.date = runDate; dd.best = 0; }
+      dd.runs = (dd.runs || 0) + 1;
+      if (score > dd.best) { dd.best = score; o.newBest = true; }
+      store.daily = Object.assign({}, dd, streakAfterPlay(dd, runDate));
+    }
+    saveStore();
+    o.best = runBest();
+    result = o;
+    beep(140, 0.2, "sawtooth", 0.05);
+    showResult();
+  }
+
   function finish(ok, reason) {
+    if (mode !== "level") { finishRun(reason); return; }
     state = "result";
     const stars = ok ? starsFor(tGame) : 0;
     result = { ok: ok, reason: reason, time: tGame, stars: stars, fill: waiter.fill, spilled: waiter.spilled };
@@ -404,6 +601,24 @@
 
   function showResult() {
     el.sheet.classList.add("on");
+    el.btnNext.hidden = false;
+    el.btnRetry.classList.remove("pri"); el.btnRetry.classList.add("sec");
+    el.btnNext.classList.remove("sec"); el.btnNext.classList.add("pri");
+    if (mode !== "level") {
+      const kind = mode;
+      el.resTitle.textContent = "這次端到 " + result.score + " 杯";
+      el.resStars.textContent = result.newBest ? "新紀錄！" : "";
+      el.resBody.textContent = result.reason + "。" + (kind === "daily"
+        ? "今天（" + runDate.slice(5).replace("-", "/") + "）最佳 " + result.best + " 杯，連續玩了 " + streakShown(store.daily, runDate) + " 天。"
+        : "最佳 " + result.best + " 杯。") + "按「馬上再端」立刻重來，不用等。";
+      el.btnRetry.textContent = "馬上再端";
+      el.btnRetry.classList.remove("sec"); el.btnRetry.classList.add("pri");
+      actRetry = function () { startRun(kind); };
+      el.btnNext.hidden = true; actNext = null;
+      el.btnMenu.textContent = "回選單";
+      return;
+    }
+    el.btnMenu.textContent = "關卡選單";
     el.resTitle.textContent = result.ok ? "端到了" : result.reason;
     el.resStars.textContent = result.ok ? "★".repeat(result.stars) + "☆".repeat(3 - result.stars) : "☆☆☆";
     const remain = Math.round(result.fill * 100);
@@ -411,7 +626,19 @@
       ? ("用時 " + result.time.toFixed(2) + " 秒，杯子還剩 " + remain + "%。" + (result.stars === 3 ? " 三顆星。" : ""))
       : (result.reason === "逾時" ? "時間到了，再試一次。按「再端一次」立刻重來。" : "飲料灑出來了。可以立刻再試，不必等廣告。");
     const last = LEVELS[LEVELS.length - 1].id;
-    el.btnNext.hidden = !(result.ok && level.id < last);
+    const lid = level.id;
+    el.btnNext.hidden = !(result.ok && lid < last);
+    el.btnNext.textContent = "下一關";
+    el.btnRetry.textContent = "再端一次";
+    actRetry = function () { startLevel(lid); };
+    actNext = function () { startLevel(lid + 1); };
+    if (result.ok && lid === last) {
+      // 破完最後一關：主按鈕直接去無限模式
+      el.resBody.textContent += "　8 關全部完成，無限模式和每日挑戰解鎖了！";
+      el.btnNext.hidden = false;
+      el.btnNext.textContent = "挑戰無限模式";
+      actNext = function () { startRun("endless"); };
+    }
     renderMenuButtons();
   }
 
@@ -419,9 +646,34 @@
 
   function startLevel(id, opts) {
     opts = opts || {};
+    mode = "level"; runDate = null;
     level = LEVELS.filter(function (L) { return L.id === id; })[0];
     if (!level) return;
-    bot = opts.bot || null;
+    beginLevel(opts, "第 " + level.id + " 關　" + level.name);
+  }
+  function startRun(kind, opts) {
+    opts = opts || {};
+    mode = kind;
+    let seed;
+    if (kind === "daily") {
+      runDate = opts.date || todayStr();
+      seed = hashStr("duanwen-daily-" + runDate);
+    } else {
+      runDate = null;
+      seed = opts.seed != null ? opts.seed >>> 0 : (Math.random() * 4294967295) >>> 0;
+    }
+    runSeed = seed;
+    served = 0; goalIdx = 0; serveFlash = 0;
+    level = makeRunLevel(seed);
+    extendRun(level, 40);
+    level.goal = level.run.goals[0];
+    level.hint = kind === "daily"
+      ? "今天每個人的走道都一樣。在櫃台停穩就送出一杯，接著往下一個櫃台走。"
+      : "在櫃台停穩就送出一杯，接著往下一個櫃台走。走道會越來越難。";
+    beginLevel(opts, kind === "daily" ? "每日挑戰　" + runDate.slice(5).replace("-", "/") : "無限模式");
+  }
+  function beginLevel(opts, title) {
+    bot = opts.bot === true ? { style: opts.driver || "skilled" } : (opts.bot || null);
     resetWaiter(level);
     paused = false;
     hideResult();
@@ -431,7 +683,7 @@
     el.padZone.classList.add("on");
     el.hintBar.classList.add("on");
     el.hint.textContent = level.hint;
-    el.hudTitle.textContent = "第 " + level.id + " 關　" + level.name;
+    el.hudTitle.textContent = title;
     if (opts.skipCountdown || bot) {
       countdown = 0;
       state = "play";
@@ -459,12 +711,43 @@
 
   function updateHud() {
     if (!level) return;
-    const leftT = Math.max(0, level.time - tGame).toFixed(1);
     const fill = waiter ? Math.round(waiter.fill * 100) : 100;
+    if (mode !== "level") {
+      el.hudSub.textContent = "已端 " + served + " 杯　" + (mode === "daily" ? "今日最佳 " : "最佳 ") + runBest() + " 杯　杯子 " + fill + "%";
+      return;
+    }
+    const leftT = Math.max(0, level.time - tGame).toFixed(1);
     el.hudSub.textContent = "剩餘 " + leftT + " 秒　杯子 " + fill + "%";
   }
 
+  function campaignDone() { return bestOf(LEVELS.length).stars > 0; }
+  function renderModes() {
+    if (!el.modes) return;
+    store.endless = store.endless || { best: 0, runs: 0 };
+    store.daily = store.daily || { date: "", best: 0, last: "", streak: 0, maxStreak: 0, runs: 0 };
+    const open = campaignDone(), today = todayStr();
+    el.modes.className = open ? "on" : "";
+    const dl = store.daily, shown = streakShown(dl, today), played = dl.date === today;
+    const lock = "破完 " + LEVELS.length + " 關解鎖";
+    const cards = [
+      { id: "endless", title: "無限模式", sub: open ? (store.endless.best ? "最佳 " + store.endless.best + " 杯" : "還沒玩過，一個櫃台接一個") : lock,
+        go: function () { startRun("endless"); } },
+      { id: "daily", title: "每日挑戰　" + today.slice(5).replace("-", "/"),
+        sub: open ? (played ? "今日最佳 " + dl.best + " 杯" : "今天還沒玩") + "　連續 " + shown + " 天" : lock,
+        go: function () { startRun("daily"); } }
+    ];
+    el.modes.innerHTML = open ? '<div class="mh">闖關完成，接下來玩這個</div>' : '<div class="mh">闖關之後</div>';
+    cards.forEach(function (c, i) {
+      const b = document.createElement("button");
+      b.id = "mode-" + c.id; b.disabled = !open;
+      b.className = open && (i === 0 ? !store.endless.runs : (store.endless.runs > 0 && !played)) ? "go" : "";
+      b.innerHTML = '<span class="n">' + c.title + '</span><span class="s">' + c.sub + "</span>";
+      b.addEventListener("click", function () { ensureAudio(); c.go(); });
+      el.modes.appendChild(b);
+    });
+  }
   function renderMenuButtons() {
+    renderModes();
     el.levels.innerHTML = "";
     LEVELS.forEach(function (L) {
       const b = document.createElement("button");
@@ -525,13 +808,26 @@
       ctx.fillStyle = "rgba(50,80,110,.38)";
       ctx.fill();
     });
-    const g = level.goal;
-    drawRect({ x: g.x - g.w * 0.5, y: g.y - g.h * 0.5, w: g.w, h: g.h }, hold > 0 ? "#8fb56a" : "#c4d48a");
-    const gs = worldToScreen(g.x, g.y);
-    ctx.fillStyle = "#3a4a28";
-    ctx.font = "bold " + Math.floor(12 * (gs.ppm / 28)) + "px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("櫃台", gs.x, gs.y + 4);
+    const drawGoal = function (g, active, label) {
+      drawRect({ x: g.x - g.w * 0.5, y: g.y - g.h * 0.5, w: g.w, h: g.h }, active ? (hold > 0 ? "#8fb56a" : "#c4d48a") : "rgba(196,212,138,.45)");
+      const gs = worldToScreen(g.x, g.y);
+      ctx.fillStyle = "#3a4a28";
+      ctx.font = "bold " + Math.floor(12 * (gs.ppm / 28)) + "px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, gs.x, gs.y + 4);
+    };
+    if (level.run) {
+      level.run.goals.forEach(function (g, i) { if (i >= goalIdx && Math.abs(g.y - camY) < 30) drawGoal(g, i === goalIdx, "櫃台 " + (i + 1)); });
+    } else {
+      drawGoal(level.goal, true, "櫃台");
+    }
+    if (level.run && serveFlash > 0 && waiter) {
+      const p = worldToScreen(waiter.x, waiter.y);
+      ctx.globalAlpha = Math.min(1, serveFlash);
+      ctx.fillStyle = "#3a4a28"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("送到了！", p.x, p.y - 1.4 * p.ppm);
+      ctx.globalAlpha = 1;
+    }
     (level.tables || []).forEach(function (t) {
       drawRect(t, "#8a5a3a", "#5a3824");
       drawRect({ x: t.x + 0.12, y: t.y + t.h - 0.22, w: t.w - 0.24, h: 0.12 }, "rgba(244,239,230,.25)");
@@ -672,8 +968,8 @@
     paused = !paused;
     el.btnPause.textContent = paused ? "繼續" : "暫停";
   });
-  el.btnRetry.addEventListener("click", function () { ensureAudio(); startLevel(level.id); });
-  el.btnNext.addEventListener("click", function () { ensureAudio(); startLevel(level.id + 1); });
+  el.btnRetry.addEventListener("click", function () { ensureAudio(); if (actRetry) actRetry(); else startLevel(level.id); });
+  el.btnNext.addEventListener("click", function () { ensureAudio(); if (actNext) actNext(); else startLevel(level.id + 1); });
   el.btnMenu.addEventListener("click", function () { backToMenu(); });
   window.addEventListener("resize", resize);
   window.addEventListener("pointerdown", ensureAudio, { once: true });
@@ -747,8 +1043,38 @@
   renderMenuButtons();
   requestAnimationFrame(loop);
 
+  function beatRun(kind, opts) {
+    opts = opts || {};
+    startRun(kind, { bot: { style: opts.driver || "skilled" }, skipCountdown: true, date: opts.date, seed: opts.seed });
+    const cap = opts.cap || 20;
+    const maxSteps = 60 * (opts.limit || 900);
+    let n = 0;
+    while (state === "play" && served < cap && n++ < maxSteps) step(CFG.TICK);
+    const out = { driver: opts.driver || "skilled", score: served, ended: state === "result", reason: result && state === "result" ? result.reason : null, t: +tGame.toFixed(1), fill: +waiter.fill.toFixed(2) };
+    backToMenu();
+    return out;
+  }
+  function dailyHash(date, n) {
+    const L = makeRunLevel(hashStr("duanwen-daily-" + date));
+    for (let k = 0; k < (n || 8); k++) buildSegment(L, k);
+    return { hash: hashStr(JSON.stringify([L.walls, L.tables, L.puddles, L.movers, L.run.goals, L.path])) };
+  }
+  // 測試用：某一段的難度參數
+  function genStage(seed, k) {
+    const L = makeRunLevel(seed);
+    for (let i = 0; i <= k; i++) buildSegment(L, i);
+    const g = L.run.goals[k];
+    return { k: k, d: g.d, goalW: g.w, goals: L.run.goals.length };
+  }
+
   window.__DUANWEN__ = {
     CFG: CFG,
+    startEndless: function (o) { startRun("endless", o); }, startDaily: function (o) { startRun("daily", o); },
+    beatRun: beatRun, genStage: genStage, dailyHash: dailyHash, setToday: function (x) { todayOverride = x || null; renderModes(); }, today: todayStr,
+    streakAfterPlay: streakAfterPlay, streakShown: streakShown, dayShift: dayShift, campaignDone: campaignDone,
+    store: function () { return JSON.parse(JSON.stringify(store)); },
+    stageInfo: function () { return { mode: mode, stageIdx: goalIdx, score: served, st: state, state: state }; },
+    _step: function (n) { const s=[]; for (let i=0;i<n && state==="play";i++){ step(CFG.TICK); if(i%15===0) s.push([+tGame.toFixed(1),+waiter.x.toFixed(2),+waiter.y.toFixed(2),+waiter.slosh.toFixed(2),+waiter.fill.toFixed(2),bot&&bot.wp,goalIdx,served,movers.map(m=>[+m.x.toFixed(2),+m.y.toFixed(2)]),!!bot, state]); } return {s:s, state:state, path: level.path, goals: level.run && level.run.goals, tables: level.tables, walls: level.walls, movers: level.movers, puddles: level.puddles}; },
     LEVELS: LEVELS.map(function (L) { return { id: L.id, name: L.name, hint: L.hint, par3: L.par3, par2: L.par2, time: L.time }; }),
     beatLevel: beatLevel,
     beatAll: beatAll,
