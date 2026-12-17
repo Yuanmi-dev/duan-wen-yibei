@@ -482,11 +482,11 @@ function frame() {
     drops.forEach((d) => { d.m.visible = false; });
     menuAngle += dt * 0.25;
     const portrait = VH > VW;
-    const dist = portrait ? 6.4 : 6.2;
-    camera.fov = portrait ? 46 : 40;
+    const dist = portrait ? 6.0 : 6.2;
+    camera.fov = portrait ? 45 : 40;
     camera.updateProjectionMatrix();
-    camera.position.set(Math.sin(menuAngle) * dist, portrait ? 4.6 : 3.6, Math.cos(menuAngle) * dist);
-    camera.lookAt(0, portrait ? -2.3 : 0.5, 0);
+    camera.position.set(Math.sin(menuAngle) * dist, portrait ? 4.4 : 3.6, Math.cos(menuAngle) * dist);
+    camera.lookAt(0, portrait ? -2.1 : 0.5, 0);
     sun.position.set(4, 8, 3); sun.target.position.set(0, 0, 0);
     scene.fog.near = 16; scene.fog.far = 34;
     renderer.render(scene, camera);
