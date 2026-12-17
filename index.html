@@ -6,20 +6,23 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
-<meta name="theme-color" content="#8a3a28">
+<meta name="theme-color" content="#f6e7d3">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <title>端穩一杯</title>
 <style>
-  html,body{margin:0;width:100%;height:100%;height:100dvh;background:#3a241c;overflow:hidden;
+  html,body{margin:0;width:100%;height:100%;height:100dvh;background:#cfe6ee;overflow:hidden;
     font-family:"PingFang TC","Noto Sans CJK TC","Noto Sans CJK","Noto Sans TC","Microsoft JhengHei",sans-serif;
     touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
     -webkit-tap-highlight-color:transparent;overscroll-behavior:none;position:fixed;inset:0;color:#f4efe6;}
-  #wrap{position:fixed;inset:0;background:#3a241c;}
-  canvas{display:block;width:100%;height:100%;touch-action:none;background:#3a241c;}
+  #wrap{position:fixed;inset:0;background:#cfe6ee;}
+  canvas{display:block;width:100%;height:100%;touch-action:none;background:#cfe6ee;}
+  #gl{position:absolute;inset:0;width:100%;height:100%;}
+  #c{position:absolute;inset:0;}
   button{font-family:inherit;touch-action:manipulation;color:inherit;}
   #hud{position:fixed;left:0;right:0;top:0;z-index:5;pointer-events:none;
     padding:calc(8px + env(safe-area-inset-top,0px)) 12px 0;
     display:flex;justify-content:space-between;gap:8px;}
+  #hud[hidden]{display:none;}
   #hud .meta{background:rgba(244,239,230,.94);border:1px solid rgba(43,36,28,.08);
     border-radius:16px;padding:7px 13px;color:#2b241c;max-width:70%;
     box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 2px 8px rgba(20,30,28,.18);}
@@ -33,12 +36,13 @@
   #padZone{position:fixed;left:0;right:0;bottom:0;z-index:6;display:none;
     height:calc(148px + env(safe-area-inset-bottom,0px));
     padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px));
-    background:linear-gradient(to top, rgba(28,14,10,.82), rgba(28,14,10,0));
+    background:linear-gradient(to top, rgba(120,80,52,.34), rgba(120,80,52,0));
     box-sizing:border-box;gap:12px;}
   #padZone.on{display:flex;}
-  #btnL,#btnR{flex:1;border:0;border-radius:22px;font-size:22px;font-weight:800;
-    background:rgba(244,239,230,.16);color:#f4efe6;border:2px solid rgba(244,239,230,.32);}
-  #btnL.on,#btnR.on{background:#c45c36;border-color:#f4efe6;}
+  #btnL,#btnR{flex:1;border:0;border-radius:26px;font-size:22px;font-weight:800;
+    background:rgba(255,248,236,.62);color:#7a5238;border:3px solid rgba(255,255,255,.85);
+    box-shadow:0 4px 0 rgba(170,120,80,.35),0 6px 14px rgba(90,60,40,.18);}
+  #btnL.on,#btnR.on{background:#f4a58a;color:#fffaf2;border-color:#fff6ea;transform:translateY(2px);box-shadow:0 2px 0 rgba(170,120,80,.35);}
   #hintBar{position:fixed;left:12px;right:12px;bottom:calc(160px + env(safe-area-inset-bottom,0px));
     z-index:6;text-align:center;pointer-events:none;display:none;}
   #hintBar.on{display:block;}
@@ -59,30 +63,51 @@
   #sheet button{flex:1;border:0;border-radius:16px;padding:14px 10px;font-size:16px;font-weight:700;}
   #sheet .pri{background:#8a3a28;color:#f4efe6;}
   #sheet .sec{background:#e6ddd0;color:#2b241c;}
-  #menu{position:fixed;inset:0;z-index:8;overflow:auto;background:#3a241c;color:#f4efe6;
+  #menu{position:fixed;inset:0;z-index:8;overflow:auto;background:linear-gradient(to bottom, rgba(255,246,232,.30) 0%, rgba(255,246,232,.55) 38%, rgba(255,244,228,.88) 62%, rgba(255,244,228,.94) 100%);color:#6b4a36;
     padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px));}
   #menu[hidden]{display:none;}
-  #menu h1{margin:8px 0 4px;font-size:28px;}
-  #menu .lead{margin:0 0 16px;color:#e2c8bc;font-size:14px;line-height:1.5;}
+  #menu h1{margin:8px 0 4px;font-size:30px;color:#7a4f34;text-shadow:0 2px 0 #fff8ec,0 0 12px rgba(255,248,236,.9);}
+  #menu .lead{margin:0 0 16px;color:#7a5a44;font-size:14px;line-height:1.5;text-shadow:0 1px 0 rgba(255,248,236,.9);}
+  #menu .showcase{height:25vh;min-height:150px;flex:none;}
+  #menu .in>h1{order:1}#menu .in>.lead{order:2}
   #levels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
-  #levels button{border:0;border-radius:16px;padding:14px 8px;background:#f4efe6;color:#2b241c;text-align:left;}
+  #levels button{border:0;border-radius:18px;padding:14px 8px;background:#fff8ec;color:#5a3e2c;text-align:left;
+    box-shadow:0 3px 0 rgba(190,140,95,.35),0 4px 10px rgba(120,80,50,.10);}
   #levels button[disabled]{opacity:.45;}
   #levels button .n{font-weight:800;font-size:16px;}
-  #levels button .s{display:block;font-size:12px;color:#5a4e40;margin-top:4px;}
-  #legal{margin-top:22px;font-size:11px;color:#c9b0a4;line-height:1.5;}
+  #levels button .s{display:block;font-size:12px;color:#8a6a52;margin-top:4px;}
+  #legal{margin-top:22px;font-size:11px;color:#9a7a62;line-height:1.5;}
   #menu .in{max-width:520px;margin:0 auto;display:flex;flex-direction:column;}
-  #menu .in>h1{order:0}#menu .in>.lead{order:1}#levels{order:3}#modes{order:4;margin-top:18px}#modes.on{order:2;margin:0 0 18px}#legal{order:5}
+  #levels{order:3}#modes{order:4;margin-top:18px}#modes.on{order:2;margin:0 0 18px}#legal{order:5}
   #modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-  #modes .mh{grid-column:1/-1;font-size:13px;color:#e2c8bc;}
-  #modes.on .mh{color:#f2d27a;font-weight:700;}
-  #modes button{border:0;border-radius:16px;padding:14px 12px;background:#f4efe6;color:#2b241c;text-align:left;}
+  #modes .mh{grid-column:1/-1;font-size:13px;color:#8a6a52;}
+  #modes.on .mh{color:#c9743a;font-weight:700;}
+  #modes button{border:0;border-radius:18px;padding:14px 12px;background:#fff8ec;color:#5a3e2c;text-align:left;
+    box-shadow:0 3px 0 rgba(190,140,95,.35),0 4px 10px rgba(120,80,50,.10);}
   #modes button[disabled]{opacity:.45;}
   #modes button.go{background:#f2d27a;box-shadow:0 0 0 3px rgba(242,210,122,.35);}
-  #modes .n{font-weight:800;font-size:16px;display:block}#modes .s{display:block;font-size:12px;color:#5a4e40;margin-top:4px;line-height:1.4;}
+  #modes .n{font-weight:800;font-size:16px;display:block}#modes .s{display:block;font-size:12px;color:#8a6a52;margin-top:4px;line-height:1.4;}
+  #hintBar span{background:rgba(255,248,236,.92)!important;color:#6b4a36!important;box-shadow:0 2px 8px rgba(90,60,40,.15);}
+  #count{color:#fff8ec;}
+  #sheet .pri{background:#e8896a;}
+  #sheet .stars{color:#e8a33a;}
+  #sloshMeter{position:fixed;left:50%;transform:translateX(-50%);top:calc(62px + env(safe-area-inset-top,0px));
+    z-index:5;pointer-events:none;width:132px;height:62px;display:none;}
+  #sloshMeter.on{display:block;}
+  #sloshMeter{background:rgba(255,248,236,.72);border-radius:0 0 40px 40px;box-shadow:0 2px 8px rgba(90,60,40,.10);}
+  #loading{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    background:#cfe6ee;color:#7a5238;font-weight:700;font-size:16px;transition:opacity .3s;}
+  #loading.off{opacity:0;pointer-events:none;}
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
+</script>
 </style>
 </head>
 <body>
-<div id="wrap"><canvas id="c"></canvas></div>
+<div id="wrap"><canvas id="gl"></canvas><canvas id="c"></canvas></div>
+<canvas id="sloshMeter" width="264" height="124"></canvas>
+<div id="loading">正在擺好杯子…</div>
 <div id="hud" hidden>
   <div class="meta">
     <div class="title" id="hudTitle">端穩一杯</div>
@@ -115,6 +140,7 @@
 </div>
 <div id="menu">
   <div class="in">
+  <div class="showcase" aria-hidden="true"></div>
   <h1>端穩一杯</h1>
   <p class="lead">單手按住左或右，沿著走道把飲料端到櫃台。杯子會晃，晃過緣口就會灑出來。不必用手機陀螺儀，畫面上的按鍵就夠。灑了或逾時會失敗，可立刻再試。</p>
   <div id="levels"></div>
@@ -123,5 +149,19 @@
   </div>
 </div>
 <script src="game.js"></script>
+<script type="module" src="render3d.js"></script>
+<script>
+  // 晃動量表只在遊玩／倒數／結算時顯示
+  (function () {
+    var m = document.getElementById("sloshMeter");
+    setInterval(function () {
+      var v = window.__DUANWEN_VIEW__ && window.__DUANWEN_VIEW__();
+      var on = !!(v && v.level && v.state !== "menu" && window.__RENDER3D__);
+      m.classList.toggle("on", on);
+    }, 120);
+    // 3D 模組若載入失敗，收起 loading，沿用 2D 畫面
+    setTimeout(function () { if (!window.__RENDER3D__) document.getElementById("loading").classList.add("off"); }, 8000);
+  })();
+</script>
 </body>
 </html>

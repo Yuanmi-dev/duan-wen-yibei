@@ -18,8 +18,15 @@
 
 ## 架構
 
-- `index.html`：繁中介面、全螢幕版面、左右按鍵、選單與靜音按鈕。
-- `game.js`：關卡、晃動物理、碰撞、存檔、音效、廣告呼叫點與自動檢查介面 `window.__DUANWEN__`。
+- `index.html`：繁中介面、全螢幕版面、左右按鍵、選單與靜音按鈕；以 importmap 載入本機 `vendor/` 的 Three.js。
+- `game.js`：關卡、晃動物理、碰撞、存檔、音效、廣告呼叫點與自動檢查介面 `window.__DUANWEN__`。玩法邏輯不變；3D 場景就緒時隱藏原本的 2D 畫布，並透過 `window.__DUANWEN_VIEW__` 把每一幀的遊戲狀態交給 3D 畫面。
+- `render3d.js`：Three.js 3D 場景（溫暖日光、柔和陰影、霧面粉彩材質、木地板、奶油色圓角牆）。從後上方跟拍托盤上的杯子；杯子與托盤依傾斜與晃動值旋轉，杯中液面是獨立的 mesh，會依晃動量左右傾斜、依剩餘量升降，灑出時有小水滴。畫面上方另有晃動量表。首頁背景是緩緩轉動的 3D 小場景（杯子、托盤、小客人、桌子、盆栽）。3D 載入失敗時自動沿用原本的 2D 畫面。
+- `assets/models/`：3D 模型由 Sculta 建置（`npx -y sculta-3d eval --strict --scene`），`.sculta` 原始檔與 `.glb` 放在同一資料夾：
+  - `cup.sculta`：圓潤馬克杯（含臉）＋獨立液面 `liquid`／`liquid_top`
+  - `tray.sculta`：木頭托盤＋兩隻小手套
+  - `cafe-props.sculta`：圓桌、圓椅、綠色櫃台、盆栽、水漬
+  - `townsfolk.sculta`：兩位圓滾滾的迎面客人（小熊、戴貝雷帽的小孩）
+- `vendor/`：Three.js r170 的 `three.module.min.js`、`addons/loaders/GLTFLoader.js`、`addons/utils/BufferGeometryUtils.js` 與 LICENSE，全部相對路徑，可直接放在 GitHub Pages 子路徑。
 
 廣告採 Google Ad Placement API 預留寫法，預設 `CFG.ADS_ENABLED` 為關閉，沒有 publisher id。沒有廣告時遊戲照常進行。關卡進行中不會插廣告。
 

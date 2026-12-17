@@ -761,6 +761,19 @@
     });
   }
 
+  // 3D 場景（render3d.js）載入成功時改用 3D 畫面；失敗或尚未載入時沿用原本的 2D 畫面
+  function use3D() {
+    const r = window.__RENDER3D__;
+    return !!(r && r.status && r.status.ready && !r.status.fallback);
+  }
+  window.__DUANWEN_VIEW__ = function () {
+    return {
+      state: state, level: level, waiter: waiter, movers: movers, camY: camY, t: tGame,
+      mode: mode, goalIdx: goalIdx, served: served, hold: hold, paused: paused,
+      bumpFlash: bumpFlash, serveFlash: serveFlash, result: result
+    };
+  };
+
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = window.innerWidth, h = window.innerHeight;
@@ -788,6 +801,8 @@
   }
 
   function draw() {
+    if (use3D()) { if (canvas.style.visibility !== "hidden") canvas.style.visibility = "hidden"; return; }
+    if (canvas.style.visibility === "hidden") canvas.style.visibility = "";
     const W = window.innerWidth, H = window.innerHeight;
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = "#3a241c";
@@ -927,7 +942,9 @@
       updateHud();
     }
     if (state !== "menu") draw();
+    else if (use3D()) { if (canvas.style.visibility !== "hidden") canvas.style.visibility = "hidden"; }
     else {
+      if (canvas.style.visibility === "hidden") canvas.style.visibility = "";
       ctx.setTransform((window.devicePixelRatio || 1) > 0 ? Math.min(window.devicePixelRatio, 2) : 1, 0, 0, Math.min(window.devicePixelRatio || 1, 2), 0, 0);
       ctx.fillStyle = "#3a241c";
       ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);

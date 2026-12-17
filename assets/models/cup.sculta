@@ -1,0 +1,42 @@
+# cup: cute round pastel mug (hollow) + separate liquid surface. Z-up.
+cream  = (0.985, 0.955, 0.905)
+pink   = (0.965, 0.665, 0.665)
+peach  = (0.985, 0.800, 0.620)
+tea    = (0.80, 0.52, 0.30)
+foam   = (0.97, 0.90, 0.78)
+dark   = (0.25, 0.18, 0.16)
+blush  = (0.98, 0.70, 0.70)
+
+# chubby rounded mug: bulging belly
+mug_body = revolve([(0,0.012),(0.13,0.012),(0.175,0.03),(0.20,0.08),(0.212,0.16),(0.21,0.24),(0.20,0.30),(0.196,0.335),(0.19,0.345),(0,0.345)], segs=44)
+  | cut(revolve([(0,0.04),(0.14,0.04),(0.17,0.08),(0.181,0.16),(0.179,0.24),(0.17,0.30),(0.166,0.37),(0,0.37)], segs=44))
+  | smooth(50) | mat("cup_body", color=cream, roughness=0.55)
+
+# pink band around the belly
+mug_band = revolve([(0.0,0.125),(0.2135,0.125),(0.2145,0.16),(0.2125,0.195),(0,0.195)], segs=44)
+  | cut(cyl(0.05, 0.2, segs=12, at=(0,0,0.1)))
+  | smooth(50) | mat("cup_band", color=pink, roughness=0.7)
+
+# handle: chubby ring on +X side
+mug_handle = torus(0.078, 0.026, segs=32, rings=16) | rot(90,0,0) | move(0.215, 0, 0.19)
+  | smooth(60) | mat("cup_handle", color=pink, roughness=0.7)
+
+# rim ring
+mug_rim = torus(0.18, 0.017, segs=44, rings=12) | move(0,0,0.343)
+  | smooth(60) | mat("cup_rim", color=peach, roughness=0.6)
+
+# little base foot
+mug_foot = cyl(0.125, 0.016, segs=40, at=(0,0,0.008)) | bevel(outer_rim, 0.006, segs=2)
+  | smooth(40) | mat("cup_foot", color=peach, roughness=0.7)
+
+# cute face on -Y side (front)
+face = union([sphere(0.017, segs=16) | scale(1,0.6,1.2) | move(x, -0.205, 0.255) for x in [-0.062, 0.062]])
+  | smooth(60) | mat("cup_eye", color=dark, roughness=0.4)
+cheeks = union([sphere(0.022, segs=16) | scale(1.2,0.35,0.75) | move(x, -0.203, 0.228) for x in [-0.105, 0.105]])
+  | smooth(60) | mat("cup_cheek", color=blush, roughness=0.8)
+smile = torus(0.024, 0.006, segs=24, rings=8) | rot(90,0,0) | move(0, -0.206, 0.228) | cut(box(0.08, 0.04, 0.03, at=(0, -0.206, 0.243)))
+  | smooth(60) | mat("cup_smile", color=dark, roughness=0.4)
+
+# liquid: a disc whose top is at z=0, so Three.js can rotate it about its centre and set height by fill
+liquid = cyl(0.177, 0.05, segs=44, at=(0,0,-0.025)) | mat("liquid_body", color=tea, roughness=0.25)
+liquid_top = cyl(0.1775, 0.005, segs=44, at=(0,0,0.0)) | mat("liquid_top", color=foam, roughness=0.3)

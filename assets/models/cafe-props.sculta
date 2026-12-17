@@ -1,0 +1,65 @@
+# cafe-props: cozy pastel cafe furniture set. Z-up. Each prop is centred at its own x.
+wood   = (0.80, 0.58, 0.36)
+woodd  = (0.64, 0.43, 0.27)
+cream  = (0.985, 0.955, 0.90)
+green  = (0.56, 0.77, 0.46)
+greend = (0.40, 0.62, 0.36)
+leaf   = (0.52, 0.76, 0.42)
+leafd  = (0.40, 0.66, 0.36)
+pot    = (0.93, 0.62, 0.48)
+pink   = (0.96, 0.70, 0.72)
+water  = (0.55, 0.76, 0.86)
+
+# --- round cafe table (top ~1.3 x 1.15 footprint), centred x=0 ---
+table_top = cyl(0.60, 0.08, segs=44, at=(0, 0, 0.70)) | scale(1.08, 1.0, 1) | bevel(outer_rim, 0.03, segs=3)
+  | smooth(40) | mat("table_top", color=cream, roughness=0.75)
+table_rim = torus(0.60, 0.025, segs=44, rings=10) | scale(1.08, 1.0, 1) | move(0, 0, 0.70)
+  | smooth(60) | mat("table_rim", color=wood, roughness=0.8)
+table_stem = cyl(0.07, 0.64, segs=20, at=(0, 0, 0.34)) | smooth(40) | mat("table_stem", color=woodd, roughness=0.8)
+table_foot = cyl(0.30, 0.05, segs=36, at=(0, 0, 0.025)) | bevel(outer_rim, 0.02, segs=3)
+  | smooth(40) | mat("table_foot", color=woodd, roughness=0.8)
+# tiny cup + saucer on the table
+table_saucer = cyl(0.11, 0.015, segs=24, at=(0.18, 0.08, 0.75)) | smooth(40) | mat("table_saucer", color=pink, roughness=0.6)
+table_cup = cyl(0.065, 0.09, segs=24, at=(0.18, 0.08, 0.80)) | bevel(outer_rim, 0.012, segs=2) | smooth(40) | mat("table_cup", color=cream, roughness=0.6)
+# little vase with a flower
+table_vase = cyl(0.05, 0.12, segs=20, at=(-0.2, -0.05, 0.80)) | scale(1, 1, 1) | bevel(outer_rim, 0.015, segs=2) | smooth(40) | mat("table_vase", color=(0.70, 0.84, 0.86), roughness=0.5)
+table_flower = sphere(0.045, segs=16) | move(-0.2, -0.05, 0.93) | smooth(60) | mat("table_flower", color=(0.98, 0.80, 0.36), roughness=0.7)
+
+# --- round stool, centred x=2 ---
+sx = 2.0
+stool_seat = cyl(0.24, 0.09, segs=36, at=(sx, 0, 0.42)) | bevel(outer_rim, 0.035, segs=4)
+  | smooth(40) | mat("stool_seat", color=pink, roughness=0.85)
+stool_legs = union([cyl(0.035, 0.38, segs=12, at=(sx + 0.15*cos(a), 0.15*sin(a), 0.19)) for a in [0.5, 2.6, 4.7]])
+  | mat("stool_leg", color=wood, roughness=0.8)
+
+# --- green service counter, centred x=4.5, front faces -Y ---
+cx = 4.5
+counter_body = box(2.2, 0.9, 0.92, at=(cx, 0, 0.46)) | bevel(vertical, 0.10, segs=5) | bevel(bottom_rim, 0.02, segs=2)
+  | smooth(40) | mat("counter_body", color=green, roughness=0.82)
+counter_panel = box(1.9, 0.03, 0.56, at=(cx, -0.45, 0.46)) | bevel(all, 0.012, segs=2)
+  | mat("counter_panel", color=(0.66, 0.84, 0.56), roughness=0.82)
+counter_top = box(2.36, 1.04, 0.09, at=(cx, 0, 0.965)) | bevel(all, 0.04, segs=4)
+  | smooth(40) | mat("counter_top", color=cream, roughness=0.7)
+counter_stripe = box(2.2, 0.9, 0.06, at=(cx, 0, 0.06)) | bevel(vertical, 0.10, segs=5)
+  | mat("counter_base", color=greend, roughness=0.82)
+# scalloped awning-like sign on top back: little shelf with cups
+counter_cups = union([cyl(0.07, 0.09, segs=20, at=(cx + x, 0.18, 1.055)) | bevel(outer_rim, 0.012, segs=2) for x in [-0.7, -0.45, 0.5]])
+  | smooth(40) | mat("counter_cups", color=cream, roughness=0.6)
+counter_bell = sphere(0.06, segs=20) | scale(1, 1, 0.75) | move(cx + 0.75, -0.2, 1.04) | smooth(60)
+  | mat("counter_bell", color=(0.95, 0.80, 0.40), roughness=0.35)
+counter_pot = cyl(0.09, 0.13, segs=20, at=(cx - 0.0, 0.2, 1.075)) | bevel(outer_rim, 0.015, segs=2) | smooth(40) | mat("counter_pot", color=pot, roughness=0.8)
+counter_plant = union([sphere(0.09, segs=16) | scale(1, 1, 1.2) | move(cx + 0.06*cos(a), 0.2 + 0.06*sin(a), 1.19) for a in [0, 2.1, 4.2]] + [sphere(0.08, segs=16) | move(cx, 0.2, 1.27)])
+  | smooth(60) | mat("counter_plant", color=leaf, roughness=0.85)
+
+# --- potted plant, centred x=7 ---
+px = 7.0
+plant_pot = cone(0.20, 0.26, 0.36, segs=32, at=(px, 0, 0.18)) | bevel(outer_rim, 0.02, segs=2) | smooth(40) | mat("plant_pot", color=pot, roughness=0.82)
+plant_soil = cyl(0.23, 0.03, segs=32, at=(px, 0, 0.355)) | mat("plant_soil", color=(0.45, 0.32, 0.22), roughness=0.95)
+plant_leaves = union([sphere(0.17, segs=20) | scale(0.75, 0.75, 1.25) | move(px + 0.11*cos(a), 0.11*sin(a), 0.56) for a in [0, 1.26, 2.51, 3.77, 5.03]] + [sphere(0.19, segs=20) | scale(1, 1, 1.2) | move(px, 0, 0.66)])
+  | smooth(60) | mat("plant_leaf", color=leaf, roughness=0.85)
+
+# --- puddle: soft flat water blob, centred x=9 ---
+wx = 9.0
+puddle = cyl(0.9, 0.012, segs=40, at=(wx, 0, 0.006)) | scale(1, 0.82, 1) | smooth(60) | mat("puddle_water", color=water, roughness=0.15)
+puddle_b = cyl(0.32, 0.012, segs=28, at=(wx + 0.62, 0.42, 0.006)) | scale(1, 0.8, 1) | smooth(60) | mat("puddle_water_b", color=water, roughness=0.15)
+puddle_c = cyl(0.20, 0.012, segs=24, at=(wx - 0.66, -0.36, 0.006)) | smooth(60) | mat("puddle_water_c", color=water, roughness=0.15)
